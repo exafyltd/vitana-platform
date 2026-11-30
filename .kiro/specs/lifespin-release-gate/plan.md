@@ -35,7 +35,12 @@ Intake is silent and writes nothing to shared health tables. Release is the only
    - code: widen `DataSharingResourceType` (consent.ts:17) to add `'lifespin_report'`, `DataSharingScope` (consent.ts:18)
      to add `'release'`, and `DataSharingGrantedVia` (consent.ts:19) to add `'staff_release'`;
    - migration: ALTER the `granted_via` CHECK constraint (migration 20260914090000_vtid_03885_partner_health_test_integration.sql:183)
-     to include `'staff_release'`. Drop and re-add the constraint in the same migration file.
+     to include `'study_onboarding'`. The ALTER lives in a NEW migration file. The applied migration 20260914090000 is NOT edited
+     (CI round-1 R1-F2). The constraint name is verified from the applied schema before the DROP is written, not assumed.
+   Grant path (responds to CI round-1 R1-F1; PROPOSED, owner to confirm): the consent row is created by
+   `grantDataSharingConsent` (consent.ts:52) at the member's study-permission step, the toggle "Ergebnisse privat in MAXINA
+   ansehen" in the registration flow, with granted_via `study_onboarding` (a new value). The grant is a member action,
+   not a staff action, and it is recorded before any intake. Revocation is the member's withdrawal.
    `withdrawPermission()` is a thin wrapper around `revokeDataSharingConsent`.
    `checkDataSharingConsent` is the only permission check used on every read.
 5. Explicit release: `releaseVersion(tenantId, versionId)` in one transaction:
@@ -44,7 +49,10 @@ Intake is silent and writes nothing to shared health tables. Release is the only
    - sends ONE notification whose title and body come from the i18n catalog via `tt('notif.lifespin_report_released.title'
      / '.body', locale)`. Intent: a neutral message that a new update is available. It names no report, test or value
      (finding F2). Catalog wording is decided by the catalog, not this plan;
-   - emits ONLY `lifespin.report.released`.
+   - emits ONLY `lifespin.report.released` with this contract (CI round-1 R1-F4): vtid = the plan's VTID (filled after
+     allocation); type `lifespin.report.released`; source `lifespin-release`; status `success`; message
+     "Lifespin report version released."; payload `{tenant_id, report_id, version_id, user_id}`; actor_id = the releasing
+     staff identity. The payload carries no report content and no test or partner names.
 6. Read path: `getReleasedVersionForUser(tenantId, userId, reportId)`. Every query filters on tenant_id in application
    code, in addition to RLS (finding F6). It returns the current released version only if the user is the matched
    account, the release is the latest for the report, the version is approved and unexpired, and consent is active.
@@ -61,7 +69,8 @@ DATABASE_SCHEMA.md updated in the same PR.
 
 ## Tests (gateway Jest, new `fake-lifespin-platform.ts` following services/gateway/test/support-pipeline/fake-platform.ts;
 this harness must be built, it does not exist yet (finding F4))
-T1 intake private and silent: no row in any shared table, no notification, no OASIS event.
+T1 intake private and silent: row counts in lab_reports, biomarker_results, partner_health_results and
+   partner_health_result_inbox are asserted unchanged after intake (CI round-1 R1-F5); no notification; no OASIS event.
 T2 only the matched account sees the current released version.
 T3 a wrong account sees nothing.
 T4 release retry sends no second notification (one lifespin_releases row, one notification).
