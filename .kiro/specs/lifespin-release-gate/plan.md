@@ -33,13 +33,15 @@ Intake is silent and writes nothing to shared health tables. Release is the only
 4. Consent and permission: reuse `data_sharing_consents` with resource_type `lifespin_report`, scope `release`
    (finding F1). Required changes, both in this PR (finding F8):
    - code: widen `DataSharingResourceType` (consent.ts:17) to add `'lifespin_report'`, `DataSharingScope` (consent.ts:18)
-     to add `'release'`, and `DataSharingGrantedVia` (consent.ts:19) to add `'staff_release'`;
+     to add `'release'`, and `DataSharingGrantedVia` (consent.ts:19) to add `'study_onboarding'` (the only new grant value; round-2 R2-F1);
    - migration: ALTER the `granted_via` CHECK constraint (migration 20260914090000_vtid_03885_partner_health_test_integration.sql:183)
      to include `'study_onboarding'`. The ALTER lives in a NEW migration file. The applied migration 20260914090000 is NOT edited
      (CI round-1 R1-F2). The constraint name is verified from the applied schema before the DROP is written, not assumed.
    Grant path (responds to CI round-1 R1-F1; PROPOSED, owner to confirm): the consent row is created by
    `grantDataSharingConsent` (consent.ts:52) at the member's study-permission step, the toggle "Ergebnisse privat in MAXINA
    ansehen" in the registration flow, with granted_via `study_onboarding` (a new value). The grant is a member action,
+   resource_id is the fixed string `lifespin` (per-member blanket consent; round-2 R2-F2, PROPOSED, owner to confirm; the same
+   value is used by the grant path and every check path, enforced by a named constant in consent code),
    not a staff action, and it is recorded before any intake. Revocation is the member's withdrawal.
    `withdrawPermission()` is a thin wrapper around `revokeDataSharingConsent`.
    `checkDataSharingConsent` is the only permission check used on every read.
@@ -111,5 +113,5 @@ chat-history retention after withdrawal, the neutral-notification mandatory stat
 - Q3 (checker vs reviewer across tables): application-level in releaseVersion(); no cross-table trigger.
 
 ## Planner responses (round 2, outside the plan markers)
-- F8 [major] ACCEPTED: TypeScript widening of DataSharingResourceType, DataSharingScope and DataSharingGrantedVia, and an ALTER of the granted_via CHECK in the same migration. Grant value `'staff_release'`.
+- F8 [major] ACCEPTED: TypeScript widening of DataSharingResourceType, DataSharingScope and DataSharingGrantedVia, and an ALTER of the granted_via CHECK in the same migration. Grant value `'study_onboarding'`; `'staff_release'` was dropped (round-2 R2-F1).
 - Round-2 note on requirePartnerHealthAccess: not exported. The new route gets its own guard with the same logic; admin-partner-health.ts stays untouched.
