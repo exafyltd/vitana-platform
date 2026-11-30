@@ -2,9 +2,11 @@
   "sessions": [
     {
       "id": "35bb319b-1661-4cff-949f-eec4ae54d4c2",
-      "submitted": [],
-      "plan_text_sha": "a0360537",
-      "rounds": 1,
+      "submitted": [
+        1
+      ],
+      "plan_text_sha": "8a78e230",
+      "rounds": 2,
       "verdict": "in_progress",
       "infra": false,
       "retryable": false,
